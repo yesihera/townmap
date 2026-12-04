@@ -1,0 +1,544 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>[hidden]{display:none!important}html{-webkit-text-size-adjust:100%}</style></head><body>
+<title>Town Talk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Layout: monochrome sticker UI around a colourful illustrated town map. Game 1 memory (look, hide, write, check). Game 2 barrier game (one phone each, code check). */
+:root{
+  --bg:#f1f1f1; --paper:#ffffff; --ink:#151515; --muted:#6b6b6b; --soft:#e7e7e7; --line:#c4c4c4;
+  --navy:#2a2340; --grass:#cdeeb4; --grass2:#a5d788; --asphalt:#8b91a5; --sign:#ffd93d; --tile:#fff8e7; --good:#1fa971; --bad:#e63946;
+  --display:"Fredoka","Trebuchet MS",system-ui,sans-serif;
+  --body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --bg:#121212; --paper:#1c1c1c; --ink:#f3f3f3; --muted:#a3a3a3; --soft:#2a2a2a; --line:#444; color-scheme:dark; }
+}
+:root[data-theme="dark"]{ --bg:#121212; --paper:#1c1c1c; --ink:#f3f3f3; --muted:#a3a3a3; --soft:#2a2a2a; --line:#444; color-scheme:dark; }
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--ink); font:400 17px/1.5 var(--body);
+  padding-block:26px 60px;
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.wrap{max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.2rem,8vw,3.2rem);letter-spacing:-.01em}
+h2{font-size:1.4rem}
+p{margin:0}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:10px}
+.eyebrow{font:800 .78rem var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted);font-weight:600}
+
+.btn{font:500 1.02rem var(--display);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:999px;
+  padding:10px 20px;cursor:pointer;box-shadow:3px 3px 0 var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+.btn.dark{background:var(--ink);color:var(--bg)}
+.btn.big{padding:16px 22px;font-size:1.2rem;border-radius:22px;width:100%}
+.btn[disabled]{opacity:.35;cursor:default;transform:none;box-shadow:3px 3px 0 var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.row.between{justify-content:space-between}
+
+.box{border:2px solid var(--ink);border-radius:20px;background:var(--paper);padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.box.dash{border-style:dashed;background:transparent}
+.box b{font:600 1.1rem var(--display)}
+.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.steps li{display:flex;gap:12px;align-items:flex-start;font-weight:700}
+.steps i{flex:none;display:grid;place-items:center;width:26px;height:26px;border:2px solid var(--ink);border-radius:50%;font:600 .85rem var(--display);font-style:normal}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{font:500 .98rem var(--display);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:999px;padding:7px 16px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.roles{display:flex;flex-direction:column;gap:14px}
+.tag{border:2px solid var(--ink);border-radius:999px;padding:2px 12px;font:600 .92rem var(--body);background:var(--paper)}
+
+/* illustrated map */
+.map{display:grid;grid-template-columns:1fr 1fr .36fr 1fr 1fr;grid-template-rows:1fr 1fr .36fr 1fr 1fr;aspect-ratio:1/1;width:100%;
+  border:3px solid var(--navy);border-radius:26px;overflow:hidden;background:var(--grass)}
+.road{background:var(--asphalt);display:grid;place-items:center;position:relative;user-select:none}
+.road.rh::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:3px dashed rgba(255,255,255,.85)}
+.road.rv::before{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:3px dashed rgba(255,255,255,.85)}
+.road span{position:relative;z-index:1;background:var(--sign);color:var(--navy);border:2px solid var(--navy);border-radius:8px;padding:1px 7px;font:800 .56rem var(--body);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.road.rv span{writing-mode:vertical-rl;padding:7px 1px}
+.plot{margin:3px;min-width:0;border:2px dashed var(--grass2);border-radius:16px;background:rgba(255,255,255,.28);color:var(--navy);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;position:relative;font:inherit;cursor:default}
+button.plot{cursor:pointer}
+.plot.f{background:var(--tile);border:2px solid var(--navy);box-shadow:0 3px 0 rgba(42,35,64,.28)}
+.plot svg{width:86%;height:auto;max-height:100%;display:block}
+.plot.lbl svg{width:64%}
+.plot .nm{font:800 clamp(.5rem,2.2vw,.66rem)/1 var(--body);text-align:center;overflow-wrap:anywhere}
+.plot.sel{outline:3px solid var(--navy);outline-offset:2px;background:#fff3b0}
+.plot.bad{background:#ffe3e3;border:2px dashed var(--bad)}
+.mk{position:absolute;top:-5px;right:-5px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;font:800 .7rem var(--body);font-style:normal;color:#fff;background:var(--good);border:2px solid #fff}
+.plot.bad .mk{background:var(--bad)}
+.tray{display:flex;flex-wrap:wrap;gap:10px;min-height:48px;align-items:center}
+.card{display:flex;flex-direction:column;align-items:center;gap:2px;width:72px;padding:6px 4px;background:var(--tile);border:2px solid var(--navy);border-radius:16px;cursor:pointer;box-shadow:2px 3px 0 var(--navy);font:800 .62rem var(--body);color:var(--navy)}
+.card svg{width:50px;height:50px;display:block}
+.card[aria-pressed="true"]{background:#fff3b0;transform:translateY(-3px)}
+.done-msg{font-weight:700;color:var(--muted)}
+.wb{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.wbi{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;background:var(--tile);border:2px solid var(--navy);border-radius:16px;color:var(--navy);text-align:center;font:800 .78rem/1.1 var(--body)}
+.wbi svg{width:54px;height:54px}
+
+.counter{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.counter .n{font:600 1.7rem var(--display);min-width:3.4ch}
+.code{font:600 clamp(1.6rem,8vw,2.4rem) var(--display);letter-spacing:.14em;text-align:center;border:2px solid var(--ink);border-radius:18px;padding:14px;background:var(--paper);overflow-wrap:anywhere}
+.input{width:100%;font:600 1.5rem var(--display);letter-spacing:.14em;text-transform:uppercase;text-align:center;color:var(--ink);background:var(--paper);
+  border:2px solid var(--ink);border-radius:16px;padding:12px}
+.err{font-weight:800}
+.pair{display:flex;flex-direction:column;gap:20px}
+.pair h3{margin-bottom:8px}
+.score{font:600 clamp(2rem,9vw,3rem) var(--display)}
+.phr{display:flex;flex-direction:column;gap:12px}
+.phr ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:3px;font-weight:600}
+.cover{position:fixed;inset:0;z-index:50;background:var(--ink);color:var(--bg);display:grid;place-items:center;text-align:center;padding:24px;
+  font:500 1.8rem/1.2 var(--display);cursor:pointer;border:0;width:100%}
+.cover small{display:block;margin-top:10px;font:600 1rem var(--body);opacity:.7}
+
+.game{display:flex;flex-direction:column;gap:6px;text-align:left;width:100%;padding:18px 20px;border:2px solid var(--ink);border-radius:22px;
+  background:var(--paper);color:var(--ink);box-shadow:4px 4px 0 var(--ink);cursor:pointer;font:600 1rem var(--body);transition:transform .12s,box-shadow .12s}
+.game b{font:600 1.6rem var(--display)}
+.game:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+.game:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+.timer{font:600 clamp(3rem,16vw,4.4rem)/1 var(--display)}
+.timer small{font:700 1rem var(--body);color:var(--muted)}
+.bar{height:16px;border:2px solid var(--ink);border-radius:999px;overflow:hidden;background:var(--paper)}
+.bar i{display:block;height:100%;background:var(--ink);transition:width 1s linear}
+.hidmap{aspect-ratio:5/2;width:100%;border:3px dashed var(--ink);border-radius:26px;display:grid;place-items:center;background:var(--soft)}
+.hidmap span{font:600 4.5rem/1 var(--display);color:var(--muted)}
+.qlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;counter-reset:q}
+.qlist li{display:flex;gap:14px;align-items:flex-start;background:var(--paper);border:2px solid var(--ink);border-radius:18px;padding:12px 16px 12px 12px}
+.qlist li>i{flex:none;display:grid;place-items:center;width:34px;height:34px;border:2px solid var(--ink);border-radius:50%;font:500 .95rem var(--display);font-style:normal}
+.qt{font:600 1.1rem/1.3 var(--body)}
+.qa{margin-top:6px;padding:6px 12px;border:2px dashed var(--ink);border-radius:12px;font-weight:700;color:var(--muted)}
+
+body.mem{--bg:#f3f5ff;--paper:#ffffff;--ink:#1c1a3d;--muted:#5a5782;--soft:#e8e9fb;--line:#dcdcf3;--brand:#5b3df5;--sun:#ffc533}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body.mem{--bg:#15132e;--paper:#211f47;--ink:#f1efff;--muted:#aaa6d6;--soft:#2b2860;--line:#37337a;--brand:#9a86ff}}
+:root[data-theme="dark"] body.mem{--bg:#15132e;--paper:#211f47;--ink:#f1efff;--muted:#aaa6d6;--soft:#2b2860;--line:#37337a;--brand:#9a86ff}
+body.mem .wrap{max-width:1040px}
+body.mem .btn{border:2px solid var(--line);border-radius:14px;box-shadow:0 4px 0 var(--line)}
+body.mem .btn:hover{transform:none;box-shadow:0 4px 0 var(--line)}
+body.mem .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+body.mem .btn.dark{background:var(--brand);color:#fff;border-color:var(--brand);box-shadow:0 4px 0 color-mix(in srgb,var(--brand) 55%,#000)}
+body.mem .btn.dark:active{box-shadow:0 1px 0 color-mix(in srgb,var(--brand) 55%,#000)}
+body.mem .btn.big{width:auto;flex:1 1 220px;border-radius:16px}
+body.mem .btn[aria-pressed="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
+body.mem .box{border-color:var(--line)}
+body.mem .box.dash{border-color:var(--brand)}
+body.mem .wbi{color:#1c1a3d}
+body.mem :focus-visible{outline-color:var(--brand)}
+h1.mh{font-size:clamp(2rem,7vw,3.2rem)} h1.mh span{color:var(--brand)}
+.controls{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end}
+.field{display:flex;flex-direction:column;gap:4px;flex:1 1 140px;min-width:0;font:800 .82rem var(--body);color:var(--muted)}
+.field select{font:700 1rem var(--body);padding:9px 12px;border-radius:12px;border:2px solid var(--line);background:var(--paper);color:var(--ink);width:100%}
+.mscore{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.team{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-radius:18px;background:color-mix(in srgb,var(--tc) 16%,var(--paper));border:2px solid var(--tc)}
+.team input.nm{width:7.2em;background:transparent;border:0;border-bottom:2px dashed color-mix(in srgb,var(--tc) 60%,transparent);font:600 1rem var(--display);color:var(--ink);padding:2px 0}
+.team .pts{font:700 1.7rem var(--display);min-width:1.6ch;text-align:center;font-variant-numeric:tabular-nums}
+.round{width:36px;height:36px;border-radius:50%;border:2px solid var(--tc);background:var(--paper);color:var(--ink);font:800 1.2rem var(--body);cursor:pointer;line-height:1;padding:0}
+.stage{position:relative;border-radius:24px;overflow:hidden;border:3px solid var(--line);background:var(--paper)}
+.stage .sc{display:block;width:100%;height:auto}
+.sc text{font-family:var(--display)}
+.mcover{aspect-ratio:960/560;display:grid;place-items:center;align-content:center;gap:6px;text-align:center;padding:16px;background:var(--brand);color:#fff}
+body.mem .mcover{color:#fff}
+.mcover .qm{font:700 clamp(4rem,18vw,8rem)/1 var(--display)}
+.mcover p{font:500 clamp(1.1rem,3.5vw,1.6rem) var(--display);margin:0}
+.status{position:absolute;left:12px;top:12px;z-index:2;padding:6px 14px;border-radius:99px;background:var(--paper);color:var(--ink);font:800 .92rem var(--body);box-shadow:0 2px 6px rgba(0,0,0,.2);max-width:calc(100% - 110px)}
+.stage .sc{position:relative}
+.clock{position:absolute;right:12px;top:12px;z-index:2;min-width:64px;text-align:center;padding:4px 14px;border-radius:99px;background:var(--sun);color:#1c1a3d;font:700 1.7rem var(--display);font-variant-numeric:tabular-nums;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+.clock.low{background:#e0425a;color:#fff}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+.qbox{display:flex;flex-direction:column;gap:10px}
+.qlist2{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.qitem{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:center;background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:12px 14px}
+.qnum{width:34px;height:34px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font:700 1rem var(--display)}
+.qtext{font:600 clamp(1.1rem,3.6vw,1.4rem) var(--display);overflow-wrap:anywhere}
+.qbtns{display:flex;gap:8px;align-items:center}
+@media (max-width:560px){.status{position:static;display:block;border-radius:0;max-width:none;box-shadow:none;border-bottom:2px solid var(--line)}.clock{top:5px;right:8px;font-size:1.25rem;padding:1px 12px;min-width:0}.qitem{grid-template-columns:auto minmax(0,1fr)}.qbtns{grid-column:2}}
+.qans{grid-column:2 / -1;color:#1f9d62;font:800 1.1rem var(--body);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+body.mem .qans{color:#1f9d62}
+:root[data-theme="dark"] body.mem .qans{color:#3fcf8e}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body.mem .qans{color:#3fcf8e}}
+.say{width:36px;height:36px;border-radius:50%;border:2px solid var(--line);background:var(--paper);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.say svg{width:18px;height:18px}
+.btn.sm{padding:7px 14px;font-size:.95rem;border-radius:12px}
+@media (prefers-reduced-motion: reduce){.btn,.game,.bar i{transition:none}}
+</style>
+
+<div class="wrap" id="app"></div>
+
+<script>
+/* ---------- buildings: names + illustrations ---------- */
+const BUILD=["Bank","Chemist's","Park","Cinema","Supermarket","Post office","Café","Hospital","Library","School"];
+const O=`stroke="#2a2340" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"`;
+const SH=`<ellipse cx="32" cy="58" rx="21" ry="3.5" fill="#2a2340" opacity=".15"/>`;
+const ICONS=[
+/* Bank */`${SH}<path d="M8 25 L32 8 L56 25 Z" fill="#FFB84D" ${O}/><circle cx="32" cy="19" r="4" fill="#FFE066" ${O}/><rect x="10" y="25" width="44" height="6" rx="2" fill="#FFF1C1" ${O}/><rect x="13" y="31" width="7" height="19" fill="#fff" ${O}/><rect x="28.5" y="31" width="7" height="19" fill="#fff" ${O}/><rect x="44" y="31" width="7" height="19" fill="#fff" ${O}/><rect x="8" y="50" width="48" height="7" rx="2" fill="#4FC3A1" ${O}/>`,
+/* Chemist's */`${SH}<rect x="9" y="22" width="46" height="35" rx="4" fill="#fff" ${O}/><path d="M7 23 H57 L52 11 H12 Z" fill="#4FC3A1" ${O}/><circle cx="32" cy="36" r="9.5" fill="#D6F5E6" ${O}/><path d="M32 30.5 V41.5 M26.5 36 H37.5" stroke="#1FA971" stroke-width="4.2" stroke-linecap="round"/><rect x="25" y="47" width="14" height="10" rx="2" fill="#8EC5FF" ${O}/>`,
+/* Park */`${SH}<ellipse cx="32" cy="51" rx="27" ry="8.5" fill="#8ED081" ${O}/><rect x="14.5" y="30" width="5" height="18" rx="1.5" fill="#B07A54" ${O}/><circle cx="17" cy="25" r="11" fill="#4FC36B" ${O}/><rect x="45" y="34" width="4.5" height="14" rx="1.5" fill="#B07A54" ${O}/><circle cx="47" cy="30" r="9" fill="#6ED08A" ${O}/><ellipse cx="31" cy="49" rx="8" ry="3.4" fill="#6EC6FF" ${O}/><circle cx="23" cy="22" r="1.8" fill="#FF6B8B"/><circle cx="13" cy="28" r="1.8" fill="#FFE066"/>`,
+/* Cinema */`${SH}<rect x="8" y="19" width="48" height="38" rx="5" fill="#9B5DE5" ${O}/><rect x="12" y="9" width="40" height="14" rx="3" fill="#FFD93D" ${O}/><polygon points="32,11 34,15.5 39,16 35.5,19.5 36.5,24 32,21.8 27.5,24 28.5,19.5 25,16 30,15.5" fill="#FF6B6B"/><rect x="13" y="30" width="14" height="12" rx="2" fill="#fff" ${O}/><rect x="37" y="30" width="14" height="12" rx="2" fill="#fff" ${O}/><rect x="26" y="44" width="12" height="13" rx="2" fill="#FF6B6B" ${O}/>`,
+/* Supermarket */`${SH}<rect x="7" y="25" width="50" height="32" rx="4" fill="#FFF3C4" ${O}/><path d="M7 25 L10 12 H54 L57 25 Z" fill="#fff"/><path d="M10 12 H19 L17.5 25 H7 Z" fill="#FF7A59"/><path d="M28 12 H37 L37 25 H26.5 Z" fill="#FF7A59"/><path d="M46 12 H54 L57 25 H45.5 Z" fill="#FF7A59"/><path d="M7 25 L10 12 H54 L57 25 Z" fill="none" ${O}/><rect x="12" y="32" width="19" height="14" rx="2" fill="#BDE7FF" ${O}/><rect x="38" y="35" width="12" height="22" rx="2" fill="#4D96FF" ${O}/>`,
+/* Post office */`${SH}<rect x="8" y="26" width="38" height="31" rx="4" fill="#BDE0FE" ${O}/><path d="M6 27 L27 11 L48 27 Z" fill="#FFB84D" ${O}/><rect x="17" y="32" width="20" height="13" rx="2" fill="#fff" ${O}/><path d="M17 33 L27 40 L37 33" fill="none" ${O}/><rect x="22" y="46" width="10" height="11" rx="2" fill="#4D96FF" ${O}/><rect x="49" y="34" width="9" height="23" rx="3" fill="#FF6B6B" ${O}/><rect x="51" y="38" width="5" height="2" fill="#fff"/>`,
+/* Café */`${SH}<rect x="8" y="24" width="48" height="33" rx="4" fill="#FFE3D3" ${O}/><path d="M6 25 H58 L54 13 H10 Z" fill="#FF8FB1" ${O}/><circle cx="14" cy="26" r="4.5" fill="#FF8FB1" ${O}/><circle cx="23.5" cy="26" r="4.5" fill="#fff" ${O}/><circle cx="32" cy="26" r="4.5" fill="#FF8FB1" ${O}/><circle cx="40.5" cy="26" r="4.5" fill="#fff" ${O}/><circle cx="50" cy="26" r="4.5" fill="#FF8FB1" ${O}/><path d="M22 34 H42 V41 A10 8 0 0 1 22 41 Z" fill="#fff" ${O}/><path d="M42 36 h3 a3.5 3.5 0 0 1 0 7 h-3" fill="none" ${O}/><path d="M28 32 q-2 -3 0 -5 M35 32 q-2 -3 0 -5" stroke="#B07A54" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="26" y="50" width="12" height="7" rx="2" fill="#B07A54" ${O}/>`,
+/* Hospital */`${SH}<rect x="10" y="16" width="44" height="41" rx="4" fill="#fff" ${O}/><path d="M10 25 V20 a4 4 0 0 1 4 -4 H50 a4 4 0 0 1 4 4 V25 Z" fill="#FF6B6B" ${O}/><circle cx="32" cy="38" r="10" fill="#FFE3E3" ${O}/><path d="M32 31.5 V44.5 M25.5 38 H38.5" stroke="#E63946" stroke-width="4.6" stroke-linecap="round"/><rect x="14" y="30" width="8" height="8" rx="1.5" fill="#BDE0FE" ${O}/><rect x="42" y="30" width="8" height="8" rx="1.5" fill="#BDE0FE" ${O}/><rect x="26" y="48" width="12" height="9" rx="2" fill="#4D96FF" ${O}/>`,
+/* Library */`${SH}<rect x="8" y="22" width="48" height="35" rx="4" fill="#FFD6A5" ${O}/><path d="M6 23 L32 9 L58 23 Z" fill="#6C63FF" ${O}/><rect x="14" y="30" width="6" height="14" rx="1" fill="#FF6B6B" ${O}/><rect x="21" y="28" width="6" height="16" rx="1" fill="#4FC3A1" ${O}/><rect x="28" y="31" width="6" height="13" rx="1" fill="#4D96FF" ${O}/><rect x="35" y="29" width="6" height="15" rx="1" fill="#FFD93D" ${O}/><rect x="12" y="44" width="32" height="3" fill="#B07A54" ${O}/><rect x="45" y="42" width="9" height="15" rx="4" fill="#8B5E3C" ${O}/>`,
+/* School */`${SH}<rect x="8" y="26" width="48" height="31" rx="4" fill="#FF8A80" ${O}/><path d="M5 27 L32 12 L59 27 Z" fill="#E5564D" ${O}/><path d="M32 12 V3" fill="none" ${O}/><path d="M32 3 L42 6.5 L32 10 Z" fill="#FFD93D" ${O}/><circle cx="32" cy="22" r="5" fill="#fff" ${O}/><path d="M32 19.5 V22 H34" fill="none" ${O}/><rect x="12" y="33" width="10" height="9" rx="2" fill="#BDE0FE" ${O}/><rect x="42" y="33" width="10" height="9" rx="2" fill="#BDE0FE" ${O}/><rect x="26" y="42" width="12" height="15" rx="2" fill="#FFD93D" ${O}/>`
+];
+const icon=(b,cls="")=>`<svg viewBox="0 0 64 64" role="img" aria-label="${BUILD[b]}" class="${cls}">${ICONS[b]}</svg>`;
+const wordBank=()=>`<div class="wb">${BUILD.map((n,i)=>`<div class="wbi">${icon(i)}<span>${n}</span></div>`).join("")}</div>`;
+
+const LEVELS={E:{n:6,label:"Easy",hint:"6 buildings"},N:{n:8,label:"Medium",hint:"8 buildings"},H:{n:10,label:"Hard",hint:"10 buildings"}};
+const NEEDQ=3;
+const S={screen:"hub",mem:null,round:1,role:null,level:"N",needQ:true,labels:false,wb:false,grid:Array(16).fill(null),sel:null,q:0,hidden:false,showCode:false,
+  checking:false,code:"",err:"",result:null,phr:false};
+const app=document.getElementById("app");
+const n=()=>LEVELS[S.level].n;
+const tray=()=>BUILD.slice(0,n()).map((_,i)=>i).filter(i=>!S.grid.includes(i));
+
+function encode(){ return S.level+[...Array(n()).keys()].map(b=>S.grid.indexOf(b).toString(16).toUpperCase()).join(""); }
+function pretty(c){ return c.replace(/(.{4})/g,"$1 ").trim(); }
+function decode(raw){
+  const c=raw.replace(/[^0-9a-zA-Z]/g,"").toUpperCase();
+  if(!c) return {err:"Type the code from your partner's screen."};
+  const L=LEVELS[c[0]]; if(!L) return {err:"That code does not look right. Check it with your partner."};
+  if(c[0]!==S.level) return {err:"Your partner played "+L.label+" level. Go back and choose "+L.label+"."};
+  const pos=c.slice(1).split("");
+  if(pos.length!==L.n||pos.some(ch=>!/^[0-9A-F]$/.test(ch))) return {err:"That code has the wrong number of letters. Check it with your partner."};
+  const p=pos.map(ch=>parseInt(ch,16)); if(new Set(p).size!==p.length) return {err:"That code does not look right. Check it with your partner."};
+  const g=Array(16).fill(null); p.forEach((idx,b)=>g[idx]=b); return {grid:g};
+}
+
+function mapHTML(grid,o={}){
+  const rows=[1,2,4,5],cols=[1,2,4,5]; let cells="";
+  const lab=o.labels||S.labels;
+  for(let r=0;r<4;r++)for(let c=0;c<4;c++){
+    const i=r*4+c,b=grid[i],has=b!==null;
+    const mk=o.marks&&has?o.marks[b]:null;
+    const cls="plot"+(has?" f":"")+(has&&lab?" lbl":"")+(o.sel===i?" sel":"")+(mk===false?" bad":"");
+    const inner=has?icon(b)+(lab?`<span class="nm">${BUILD[b]}</span>`:""):"";
+    const flag=mk===null?"":`<em class="mk">${mk?"✓":"✕"}</em>`;
+    const st=`style="grid-area:${rows[r]}/${cols[c]}"`;
+    cells+=o.live
+      ?`<button type="button" class="${cls}" ${st} data-act="plot" data-i="${i}" aria-label="${has?BUILD[b]:"Empty plot"}">${inner}</button>`
+      :`<div class="${cls}" ${st}>${inner}${flag}</div>`;
+  }
+  const roads=`<div class="road rh" style="grid-area:3/1/4/3"><span>Main Street</span></div><div class="road rh" style="grid-area:3/4/4/6"></div>
+   <div class="road rv" style="grid-area:1/3/3/4"><span>River Road</span></div><div class="road rv" style="grid-area:4/3/6/4"></div><div class="road" style="grid-area:3/3/4/4"></div>`;
+  return `<div class="map" role="group" aria-label="Town map">${roads}${cells}</div>`;
+}
+
+const PHRASES=`
+ <div class="box phr">
+  <b>Useful phrases</b>
+  <div><span class="eyebrow">Student A: describe</span><ul>
+   <li>The park is next to the cinema.</li><li>The bank is opposite the chemist's.</li><li>The café is on the corner.</li>
+   <li>It's on Main Street. / It's on River Road.</li><li>It's at the top / bottom / left / right of the map.</li></ul></div>
+  <div><span class="eyebrow">Student B: ask</span><ul>
+   <li>Where is the bank?</li><li>Is the park next to the cinema?</li><li>What's opposite the school?</li>
+   <li>Is it on Main Street or River Road?</li><li>Can you say that again, please?</li><li>Slower, please.</li></ul></div>
+ </div>`;
+const phrBlock=()=>`<button class="btn" type="button" data-act="phr">${S.phr?"Hide phrases":"Show useful phrases"}</button>${S.phr?PHRASES:""}`;
+const wbBlock=()=>`<button class="btn" type="button" data-act="wb">${S.wb?"Hide picture words":"Show picture words"}</button>${S.wb?`<div class="box"><b>Picture words</b>${wordBank()}</div>`:""}`;
+const topBar=t=>`<div class="row between"><span class="eyebrow">${t}</span><button class="btn" type="button" data-act="menu">Menu</button></div>`;
+
+function trayBlock(){
+  const t=tray();
+  const items=t.map(i=>`<button type="button" class="card" data-act="card" data-id="${i}" aria-label="${BUILD[i]}" aria-pressed="${S.sel&&S.sel.k==="c"&&S.sel.id===i}">${icon(i)}${S.labels?`<span>${BUILD[i]}</span>`:""}</button>`).join("");
+  return `<div class="tray">${t.length?items:`<span class="done-msg">All buildings are on the map.</span>`}</div>
+   ${S.sel&&S.sel.k==="p"?`<div><button class="btn" type="button" data-act="takeback">Take it off the map</button></div>`:""}`;
+}
+
+/* ---------- Memory town: street scene ---------- */
+const MSET={scene:"random",m:8,t:30,names:"on"};
+const nm=b=>BUILD[b].toLowerCase();
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pickOne=a=>a[Math.floor(Math.random()*a.length)];
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const TEAMS=[{k:"A",c:"#ee4466"},{k:"B",c:"#3d7bf0"},{k:"C",c:"#1f9d62"}];
+S.teams={A:0,B:0,C:0};S.tn={A:"Team Red",B:"Team Blue",C:"Team Green"};
+const SCENES={
+  day:{s1:"#bfe0ff",s2:"#eef6ff",ground:"#8fd18b",road:"#7d839a",walk:"#e4e4f0"},
+  sunset:{s1:"#ff9f7a",s2:"#ffd9a8",ground:"#86c27d",road:"#6f6f8c",walk:"#ead7e2"},
+  night:{s1:"#1b2150",s2:"#3d4496",ground:"#3f8a67",road:"#474764",walk:"#7a7a9c"}
+};
+const SX=[96,288,480,672,864],BASE=[187,493],VH=560;
+function sceneSVG(g,labels,theme){
+  const T=SCENES[theme]||SCENES.day;
+  let s=`<svg viewBox="0 0 960 ${VH}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Town street scene" class="sc">
+   <defs><linearGradient id="sky${theme}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.s1}"/><stop offset="1" stop-color="${T.s2}"/></linearGradient></defs>
+   <rect width="960" height="${VH}" fill="url(#sky${theme})"/>`;
+  if(theme==="night") s+=`<circle cx="880" cy="46" r="24" fill="#fff6c9"/><g fill="#fff">${[[150,30],[260,70],[380,28],[520,60],[640,24],[740,58],[930,100],[300,120],[590,110]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.2"/>`).join("")}</g>`;
+  else if(theme==="sunset") s+=`<circle cx="480" cy="150" r="46" fill="#ff8a4c"/><g fill="#fff" opacity=".55"><ellipse cx="200" cy="40" rx="56" ry="15"/><ellipse cx="780" cy="52" rx="62" ry="16"/></g>`;
+  else s+=`<circle cx="885" cy="44" r="26" fill="#ffe066"/><g fill="#fff" opacity=".95"><ellipse cx="200" cy="34" rx="56" ry="16"/><ellipse cx="450" cy="22" rx="46" ry="13"/><ellipse cx="750" cy="40" rx="62" ry="16"/></g>`;
+  s+=`<rect y="348" width="960" height="${VH-348}" fill="${T.ground}"/>
+   <rect y="187" width="960" height="45" fill="${T.walk}"/><rect y="232" width="960" height="90" fill="${T.road}"/><rect y="322" width="960" height="26" fill="${T.walk}"/>
+   <path d="M0 277 H960" stroke="#fff" stroke-width="4" stroke-dasharray="26 22" opacity=".85"/>
+   ${[0,1,2,3,4].map(k=>`<rect x="728" y="${236+k*16.5}" width="80" height="8" rx="2" fill="#fff" opacity=".85"/>`).join("")}
+   <text x="330" y="262" font-size="22" font-weight="700" fill="#fff" opacity=".75" letter-spacing="3">MAIN STREET</text>`;
+  const post=(x,y1,y2)=>`<rect x="${x-2}" y="${y1}" width="4" height="${y2-y1}" fill="#2a2340"/><circle cx="${x}" cy="${y1}" r="8" fill="#ffe066" stroke="#2a2340" stroke-width="2.5"/>`;
+  const bush=(x,y)=>`<circle cx="${x}" cy="${y}" r="13" fill="#5cc46f" stroke="#2a2340" stroke-width="2.5"/><circle cx="${x+11}" cy="${y+3}" r="9" fill="#74d487" stroke="#2a2340" stroke-width="2.5"/>`;
+  s+=post(192,130,196)+post(576,130,196)+bush(384,180)+bush(768,180)+post(384,306,348)+post(768,306,348)+bush(192,486)+bush(576,486);
+  const car=(x,y,c1,c2)=>`<g transform="translate(${x} ${y}) scale(.8)"><rect x="0" y="12" width="82" height="25" rx="10" fill="${c1}" stroke="#2a2340" stroke-width="3"/><rect x="16" y="0" width="42" height="19" rx="8" fill="${c2}" stroke="#2a2340" stroke-width="3"/><circle cx="20" cy="39" r="8.5" fill="#2a2340"/><circle cx="62" cy="39" r="8.5" fill="#2a2340"/></g>`;
+  s+=car(420,282,"#ff6b6b","#ff9a9a")+car(130,238,"#4d96ff","#8fbaff");
+  const lot=(x,base)=>`<rect x="${x-70}" y="${base-14}" width="140" height="14" rx="5" fill="#d9c9a3" stroke="#2a2340" stroke-width="2.2" stroke-dasharray="8 5"/><path d="M${x-22} ${base-6} l8 -26 l8 26 z" fill="#ff8a3d" stroke="#2a2340" stroke-width="2.2" stroke-linejoin="round"/><path d="M${x+14} ${base-6} l8 -26 l8 26 z" fill="#ff8a3d" stroke="#2a2340" stroke-width="2.2" stroke-linejoin="round"/>`;
+  for(let r=0;r<2;r++)for(let k=0;k<5;k++){
+    const i=r*5+k,b=g[i],x=SX[k],base=BASE[r];
+    if(b===null){s+=lot(x,base);continue;}
+    s+=`<g transform="translate(${x-73.6} ${base-131}) scale(2.3)">${ICONS[b]}</g>`;
+    if(labels){const w=BUILD[b].length*13.5+28,y=base+4;
+      s+=`<rect x="${x-w/2}" y="${y}" width="${w}" height="36" rx="18" fill="#fff" stroke="#2a2340" stroke-width="3"/><text x="${x}" y="${y+25.5}" text-anchor="middle" font-size="24" font-weight="700" fill="#2a2340">${BUILD[b]}</text>`;}
+  }
+  return s+`</svg>`;
+}
+function sDescribe(g,i){
+  const s=i%5,p=[],L=s>0?g[i-1]:null,R=s<4?g[i+1]:null,O=g[i<5?i+5:i-5];
+  if(L!==null&&R!==null)p.push(`between the ${nm(L)} and the ${nm(R)}`);
+  else if(L!==null)p.push(`on the right of the ${nm(L)}`);
+  else if(R!==null)p.push(`on the left of the ${nm(R)}`);
+  if(O!==null)p.push(`opposite the ${nm(O)}`);
+  if(s===0)p.push("at the left end of the street");
+  if(s===4)p.push("at the right end of the street");
+  if(!p.length)p.push("on its own: nothing is next to it or opposite it");
+  return p.slice(0,3).join(", ");
+}
+function sQs(g,count){
+  const pos={};g.forEach((b,i)=>{if(b!==null)pos[b]=i;});
+  const present=Object.keys(pos).map(Number),absent=BUILD.map((_,i)=>i).filter(i=>!present.includes(i));
+  const L=i=>(i%5>0&&g[i-1]!==null)?g[i-1]:null,R=i=>(i%5<4&&g[i+1]!==null)?g[i+1]:null,O=i=>g[i<5?i+5:i-5];
+  const withNb=present.filter(b=>L(pos[b])!==null||R(pos[b])!==null),withOpp=present.filter(b=>O(pos[b])!==null),withBtw=present.filter(b=>L(pos[b])!==null&&R(pos[b])!==null);
+  const where=()=>{const b=pickOne(present);return{q:`Where is the ${nm(b)}?`,a:`It's ${sDescribe(g,pos[b])}.`};};
+  const mk=[where,where,
+   ()=>{if(!withNb.length)return null;const b=pickOne(withNb),i=pos[b],l=[L(i),R(i)].filter(x=>x!==null).map(x=>"the "+nm(x)).join(" and ");return{q:`What's next to the ${nm(b)}?`,a:cap(l)+"."};},
+   ()=>{if(!withOpp.length)return null;const b=pickOne(withOpp);return{q:`What's opposite the ${nm(b)}?`,a:`The ${nm(O(pos[b]))}.`};},
+   ()=>{if(!withBtw.length)return null;const b=pickOne(withBtw),i=pos[b];return{q:`What's between the ${nm(L(i))} and the ${nm(R(i))}?`,a:`The ${nm(b)}.`};},
+   ()=>{if(present.length<3)return null;const x=pickOne(present),o=O(pos[x]);
+     if(o!==null&&Math.random()<.5)return{q:`Is the ${nm(x)} opposite the ${nm(o)}?`,a:"Yes, it is."};
+     const ys=present.filter(y=>y!==x&&y!==o);if(!ys.length)return null;const y=pickOne(ys);
+     return{q:`Is the ${nm(x)} opposite the ${nm(y)}?`,a:`No, it isn't.${o!==null?` It's opposite the ${nm(o)}.`:" There is nothing opposite it."}`};},
+   ()=>{if(!withNb.length)return null;const x=pickOne(withNb),i=pos[x],nb=[L(i),R(i)].filter(v=>v!==null);
+     if(Math.random()<.5){const y=pickOne(nb);return{q:`Is the ${nm(x)} next to the ${nm(y)}?`,a:"Yes, it is."};}
+     const ys=present.filter(y=>y!==x&&!nb.includes(y));if(!ys.length)return null;const y=pickOne(ys);
+     return{q:`Is the ${nm(x)} next to the ${nm(y)}?`,a:`No, it isn't. It's next to the ${nb.map(nm).join(" and the ")}.`};},
+   ()=>{if(!withNb.length)return null;const x=pickOne(withNb),i=pos[x],l=L(i),r=R(i);
+     const opts=[];if(l!==null)opts.push({q:`What's on the left of the ${nm(x)}?`,a:`The ${nm(l)}.`});if(r!==null)opts.push({q:`What's on the right of the ${nm(x)}?`,a:`The ${nm(r)}.`});return pickOne(opts);},
+   ()=>{if(!withNb.length)return null;const x=pickOne(withNb),i=pos[x],l=L(i),r=R(i);
+     if(l!==null&&Math.random()<.5)return{q:`Is the ${nm(l)} on the left or on the right of the ${nm(x)}?`,a:`It's on the left.`};
+     if(r!==null)return{q:`Is the ${nm(r)} on the left or on the right of the ${nm(x)}?`,a:`It's on the right.`};
+     return{q:`Is the ${nm(l)} on the left or on the right of the ${nm(x)}?`,a:`It's on the left.`};},
+   ()=>{const r=Math.random()<.5?"left":"right",rows=[0,1],row=pickOne(rows),b=g[row*5+(r==="left"?0:4)];if(b===null)return null;
+     const o=g[(1-row)*5+(r==="left"?0:4)];if(o===null)return null;return{q:`What's at the ${r} end of the street, opposite the ${o!==null?nm(o):"empty plot"}?`,a:`The ${nm(b)}.`};},
+   ()=>{const yes=Math.random()<.5||!absent.length,b=yes?pickOne(present):pickOne(absent);return{q:`Is there a ${nm(b)} in the town?`,a:yes?"Yes, there is.":"No, there isn't."};}
+  ];
+  const out=[],seen=new Set();let tries=0;
+  while(out.length<count&&tries<200){tries++;const q=pickOne(mk)();if(q&&!seen.has(q.q)){seen.add(q.q);out.push(q);}}
+  return out;
+}
+function genScene(m,count){
+  let last=null;
+  for(let t=0;t<400;t++){
+    const bs=shuffle([...BUILD.keys()]).slice(0,m),sp=shuffle([...Array(10).keys()]).slice(0,m),g=Array(10).fill(null);
+    bs.forEach((b,k)=>g[sp[k]]=b);
+    const nb=sp.filter(i=>(i%5>0&&g[i-1]!==null)||(i%5<4&&g[i+1]!==null)).length;
+    const btw=sp.filter(i=>i%5>0&&i%5<4&&g[i-1]!==null&&g[i+1]!==null).length;
+    const opp=sp.filter(i=>g[i<5?i+5:i-5]!==null).length;
+    const qs=sQs(g,count);last={g,m,qs};
+    if(nb>=Math.ceil(m*.8)&&btw>=1&&opp>=2&&qs.length>=count)return last;
+  }
+  return last;
+}
+let TM=null;
+const stopTimer=()=>{if(TM){clearInterval(TM);TM=null;}};
+function beep(){try{const C=window.AudioContext||window.webkitAudioContext,c=new C(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.15;o.start();setTimeout(()=>{o.stop();c.close();},600);}catch(e){}}
+const canSpeak="speechSynthesis" in window&&typeof SpeechSynthesisUtterance!=="undefined";
+function speak(t){if(!canSpeak)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.9;speechSynthesis.speak(u);}catch(e){}}
+function tick(){const M=S.mem,c=document.getElementById("clock");if(c){c.textContent=M.left;c.classList.toggle("low",M.left<=5);}}
+function endLook(auto){stopTimer();S.mem.phase="recall";S.mem.show=false;if(auto)beep();render();}
+function startLook(){
+  const g=genScene(MSET.m,8);
+  S.mem={...g,theme:MSET.scene==="random"?pickOne(["day","sunset","night"]):MSET.scene,left:MSET.t,total:MSET.t,phase:"look",show:false,rev:new Set()};
+  S.wb=false;stopTimer();
+  TM=setInterval(()=>{if(!S.mem||S.screen!=="mem"||S.mem.phase!=="look"){stopTimer();return;}S.mem.left--;if(S.mem.left<=0){endLook(true);return;}tick();},1000);
+}
+const hubHTML=()=>`
+ <header class="row" style="flex-direction:column;align-items:flex-start;gap:12px">
+   <div class="eyebrow">Speaking games: places and directions</div>
+   <h1>Town talk</h1>
+   <p class="muted" style="font-size:1.08rem">Two games to play in pairs or teams. Keep talking in English while you play.</p>
+ </header>
+ <div class="roles">
+   <button class="game" type="button" data-act="mhome"><span class="eyebrow">Game 1: warm-up</span><b>Memory town</b><span>Look at a street scene, then ask each other questions from memory. Works on one big screen for the class, or in pairs.</span></button>
+   <button class="game" type="button" data-act="bsetup"><span class="eyebrow">Game 2: main activity</span><b>Build the town</b><span>One student hides a town and describes it. The other builds it from the description. One phone each.</span></button>
+ </div>
+ <div class="box"><b>Building names on the pictures</b><p class="muted">Used in Build the town. Memory town has its own setting.</p>
+   <div class="chips"><button class="chip" type="button" data-act="labels" aria-pressed="${S.labels}">Show building names: ${S.labels?"On":"Off"}</button></div></div>
+ <div class="box dash"><b>Rules for both games</b><p class="muted">English only. Talk, don't point. Ask questions when you are not sure.</p></div>`;
+const MPHR=`<div class="box phr"><b>Useful phrases</b>
+  <div><span class="eyebrow">Ask</span><ul><li>Where is the bank?</li><li>What's next to the park?</li><li>What's on the left of the bank?</li><li>What's between the café and the library?</li><li>Is the cinema opposite the school?</li><li>Is there a hospital in the town?</li></ul></div>
+  <div><span class="eyebrow">Answer</span><ul><li>It's next to the ... / It's between the ... and the ...</li><li>It's opposite the ...</li><li>It's at the left / right end of the street.</li><li>It's on the left / right of the ...</li><li>Yes, it is. / No, it isn't. / Yes, there is. / No, there isn't.</li></ul></div></div>`;
+const mphrBlock=()=>`<button class="btn" type="button" data-act="phr">${S.phr?"Hide phrases":"Show useful phrases"}</button>${S.phr?MPHR:""}`;
+const selHTML=(id,label,opts,val)=>`<label class="field"><span>${label}</span><select data-sel="${id}">${opts.map(([v,t])=>`<option value="${v}"${String(v)===String(val)?" selected":""}>${t}</option>`).join("")}</select></label>`;
+const controls=()=>`<div class="controls">${selHTML("scene","Scene",[["random","Random"],["day","Sunny day"],["sunset","Sunset"],["night","Night"]],MSET.scene)}${selHTML("m","Buildings",[[6,"6 buildings"],[8,"8 buildings"],[10,"10 buildings"]],MSET.m)}${selHTML("names","Names",[["on","Show names"],["off","Pictures only"]],MSET.names)}${selHTML("t","Look for",[[20,"20 seconds"],[30,"30 seconds"],[45,"45 seconds"],[60,"60 seconds"]],MSET.t)}</div>`;
+const teamsHTML=()=>`<div class="mscore" aria-label="Team scores">${TEAMS.map(t=>`<div class="team" style="--tc:${t.c}"><input class="nm" data-tn="${t.k}" value="${esc(S.tn[t.k])}" aria-label="Team ${t.k} name"><button class="round" type="button" data-act="tpt" data-k="${t.k}" data-d="-1" aria-label="Minus one point">-</button><span class="pts">${S.teams[t.k]}</span><button class="round" type="button" data-act="tpt" data-k="${t.k}" data-d="1" aria-label="Plus one point">+</button></div>`).join("")}<button class="btn sm" type="button" data-act="treset">Reset scores</button></div>`;
+const SAYI=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
+const sayBtn=(k,i)=>canSpeak?`<button class="say" type="button" data-act="msay" data-w="${k}" data-i="${i}" aria-label="Listen">${SAYI}</button>`:"";
+const memHTML=()=>{
+  const M=S.mem,ph=M.phase;
+  let status,inner;
+  const cover=t=>`<div class="mcover"><span class="qm" aria-hidden="true">?</span><p>${t}</p></div>`;
+  if(ph==="idle"){status=`Round ${S.round}`;inner=cover("Ready? Press Start looking.");}
+  else if(ph==="look"){status=`Round ${S.round}. Look carefully!`;inner=sceneSVG(M.g,MSET.names==="on",M.theme)+`<span class="clock${M.left<=5?" low":""}" id="clock">${M.left}</span>`;}
+  else if(M.show){status=`Round ${S.round}. Here is the picture again.`;inner=sceneSVG(M.g,true,M.theme);}
+  else{status=`Round ${S.round}. Time's up!`;inner=cover("The picture is hidden. Answer from memory.");}
+  const acts=ph==="idle"?`<button class="btn dark big" type="button" data-act="mstart">Start looking</button>`
+    :ph==="look"?`<button class="btn big" type="button" data-act="mready">I'm ready</button>`
+    :`<button class="btn big" type="button" data-act="mshowpic">${M.show?"Hide the picture":"Show the picture"}</button><button class="btn dark big" type="button" data-act="mnew">New picture</button>`;
+  return `
+ ${topBar("Memory town")}
+ <h1 class="mh">Memory <span>town</span></h1>
+ <p class="muted">Look at the street. Remember the buildings and where they are. Then answer questions from memory.</p>
+ ${teamsHTML()}
+ ${controls()}
+ <div class="stage"><span class="status">${status}</span>${inner}</div>
+ <div class="actions">${acts}</div>
+ ${ph==="recall"?`<div class="qbox"><h2>Questions</h2>
+   <p class="muted">Ask a team each question. Tap Show answer to check, then give a point. In pairs: take turns to ask and answer.</p>
+   <ol class="qlist2">${M.qs.map((q,i)=>{const r=M.rev.has(i);
+     return `<li class="qitem"><span class="qnum">${i+1}</span><span class="qtext">${q.q}</span><span class="qbtns">${sayBtn("q",i)}${r?"":`<button class="btn sm" type="button" data-act="mrev" data-i="${i}">Show answer</button>`}</span>${r?`<span class="qans">${q.a}${sayBtn("a",i)}</span>`:""}</li>`;}).join("")}</ol></div>
+   ${mphrBlock()}`:""}
+ ${ph!=="look"?wbBlock():""}`;};
+
+function render(){
+  const sc=S.screen;
+  document.body.classList.toggle("mem",sc==="mem");
+  if(sc==="hub") app.innerHTML=hubHTML();
+  else if(sc==="mem") app.innerHTML=memHTML();
+  else if(sc==="home") app.innerHTML=`
+   <header class="row" style="flex-direction:column;align-items:flex-start;gap:12px">
+     <div><button class="btn" type="button" data-act="menu">Menu</button></div>
+     <div class="eyebrow">Game 2: speaking activity</div>
+     <h1>Build the town</h1>
+     <p class="muted" style="font-size:1.08rem">One student hides a town and describes it. The other listens, asks questions and builds it. Then you check it together.</p>
+     <ul class="steps">
+      <li><i>1</i>Each student uses their own phone. Sit back to back.</li>
+      <li><i>2</i>Student A puts the buildings on the map and locks it.</li>
+      <li><i>3</i>A describes the town in English. B builds it and asks questions.</li>
+      <li><i>4</i>B types A's code to check how close the towns are.</li></ul>
+   </header>
+   <div class="box dash"><b>Rules</b><p class="muted">No pointing. No showing your screen. English only.</p></div>
+   <div class="box"><b>Level</b>
+     <div class="chips">${Object.entries(LEVELS).map(([k,v])=>`<button type="button" class="chip" data-act="level" data-v="${k}" aria-pressed="${S.level===k}">${v.label}: ${v.hint}</button>`).join("")}</div>
+     <p class="muted">Both students must choose the same level.</p>
+     <div class="row" style="margin-top:4px"><button type="button" class="chip" data-act="needq" aria-pressed="${S.needQ}">B must ask ${NEEDQ} questions before checking: ${S.needQ?"On":"Off"}</button>
+     <button type="button" class="chip" data-act="labels" aria-pressed="${S.labels}">Building names: ${S.labels?"On":"Off"}</button></div></div>
+   <div class="box"><b>Words to know</b>${wordBank()}</div>
+   <div class="roles">
+     <button class="btn dark big" type="button" data-act="role" data-v="A">I'm Student A: I describe</button>
+     <button class="btn big" type="button" data-act="role" data-v="B">I'm Student B: I build</button>
+   </div>`;
+  else if(sc==="abuild") app.innerHTML=`
+   ${topBar("Student A")}
+   <h2>Build your secret town</h2>
+   <p class="muted">Put all ${n()} buildings on the map. Tap a building, then tap a plot. Keep your screen hidden from B.</p>
+   ${mapHTML(S.grid,{live:true,sel:S.sel&&S.sel.k==="p"?S.sel.i:null})}
+   ${trayBlock()}
+   <div class="row"><button class="btn" type="button" data-act="shuffle">Shuffle for me</button><button class="btn" type="button" data-act="clear">Clear map</button>
+     <button class="btn dark" type="button" data-act="lock" ${tray().length?"disabled":""}>Lock my town</button></div>
+   ${wbBlock()}`;
+  else if(sc==="alocked") app.innerHTML=`
+   ${topBar("Student A")}
+   <h2>Describe your town</h2>
+   <p class="muted">Tell B where each building is. Don't show your screen. Answer B's questions.</p>
+   ${mapHTML(S.grid,{})}
+   <div class="row"><button class="btn dark" type="button" data-act="hide">Hide my screen</button><button class="btn" type="button" data-act="edit">Change my town</button></div>
+   <div class="box dash"><b>When B has finished</b><p class="muted">Show the code to B so B can check the town.</p>
+     ${S.showCode?`<div class="code" aria-label="Your code">${pretty(encode())}</div>`:`<div><button class="btn" type="button" data-act="showcode">Show my code</button></div>`}</div>
+   ${phrBlock()}${wbBlock()}
+   ${S.hidden?`<button class="cover" type="button" data-act="unhide">Screen hidden<small>Tap to show</small></button>`:""}`;
+  else if(sc==="bbuild") app.innerHTML=`
+   ${topBar("Student B")}
+   <h2>Listen and build</h2>
+   <p class="muted">A will describe the town. Put the ${n()} buildings where A says. Ask questions if you are not sure.</p>
+   ${mapHTML(S.grid,{live:true,sel:S.sel&&S.sel.k==="p"?S.sel.i:null})}
+   ${trayBlock()}
+   <div class="box"><b>Questions you asked</b>
+     <div class="counter"><span class="n">${S.q}${S.needQ?` / ${NEEDQ}`:""}</span>
+       <button class="btn" type="button" data-act="qplus">I asked a question</button><button class="btn" type="button" data-act="qminus" ${S.q?"":"disabled"}>Undo</button></div></div>
+   ${S.checking?`
+   <div class="box"><b>Check your town</b><p class="muted">Ask A for the code and type it here.</p>
+     <input class="input" id="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="Code" value="${S.code}" aria-label="Code from A">
+     ${S.err?`<p class="err">${S.err}</p>`:""}
+     <div class="row"><button class="btn dark" type="button" data-act="docheck">Check</button><button class="btn" type="button" data-act="cancelcheck">Back</button></div></div>`
+   :`<div class="row"><button class="btn" type="button" data-act="clear">Clear map</button>
+     <button class="btn dark" type="button" data-act="check" ${(!tray().length&&(!S.needQ||S.q>=NEEDQ))?"":"disabled"}>I'm ready to check</button></div>
+     ${(tray().length||(S.needQ&&S.q<NEEDQ))?`<p class="muted">${tray().length?"Place all the buildings. ":""}${S.needQ&&S.q<NEEDQ?"Ask at least "+NEEDQ+" questions.":""}</p>`:""}`}
+   ${phrBlock()}${wbBlock()}`;
+  else if(sc==="result"){
+    const R=S.result,good=R.marks.filter(Boolean).length,t=R.marks.length;
+    const msg=good===t?"Perfect! Your English directions worked.":good>=t-2?"So close! Compare the two towns and talk about the differences.":"Good try! Look at the two towns. Which sentences were not clear?";
+    app.innerHTML=`
+     ${topBar("Result")}
+     <div><div class="score">${good} of ${t}</div><p class="muted" style="font-size:1.08rem">${msg}</p></div>
+     <div class="pair">
+       <div><h3>A's town</h3>${mapHTML(R.a,{labels:true})}</div>
+       <div><h3>Your town</h3>${mapHTML(S.grid,{marks:R.marks,labels:true})}</div>
+     </div>
+     <p class="muted">Buildings with a red mark are in the wrong place. Say the sentences again to fix them.</p>
+     <div class="row"><button class="btn dark" type="button" data-act="bsetup">Play again (swap roles)</button></div>`;
+  }
+}
+
+function act(a,d){
+  if(a==="level"){S.level=d.v;}
+  else if(a==="needq"){S.needQ=!S.needQ;}
+  else if(a==="labels"){S.labels=!S.labels;}
+  else if(a==="wb"){S.wb=!S.wb;}
+  else if(a==="menu"){stopTimer();S.screen="hub";S.sel=null;S.hidden=false;}
+  else if(a==="bsetup"){S.screen="home";S.sel=null;S.hidden=false;}
+  else if(a==="mhome"){stopTimer();S.screen="mem";S.round=1;S.mem={phase:"idle",rev:new Set()};S.phr=false;S.wb=false;}
+  else if(a==="mstart"){startLook();}
+  else if(a==="mready"){endLook(false);}
+  else if(a==="mshowpic"){S.mem.show=!S.mem.show;}
+  else if(a==="mnew"){stopTimer();S.round++;S.mem={phase:"idle",rev:new Set()};S.phr=false;}
+  else if(a==="mrev"){S.mem.rev.add(+d.i);}
+  else if(a==="tpt"){S.teams[d.k]=Math.max(0,S.teams[d.k]+(+d.d));}
+  else if(a==="treset"){S.teams={A:0,B:0,C:0};}
+  else if(a==="msay"){const q=S.mem.qs[+d.i];speak(d.w==="q"?q.q:q.a);return;}
+  else if(a==="role"){S.role=d.v;S.grid=Array(16).fill(null);S.sel=null;S.q=0;S.hidden=false;S.showCode=false;S.checking=false;S.code="";S.err="";S.phr=false;S.wb=false;S.screen=d.v==="A"?"abuild":"bbuild";}
+  else if(a==="card"){const id=+d.id;S.sel=(S.sel&&S.sel.k==="c"&&S.sel.id===id)?null:{k:"c",id};}
+  else if(a==="plot"){
+    const i=+d.i,s=S.sel;
+    if(s&&s.k==="c"){S.grid[i]=s.id;S.sel=null;}
+    else if(s&&s.k==="p"){if(s.i!==i){const x=S.grid[s.i];S.grid[s.i]=S.grid[i];S.grid[i]=x;}S.sel=null;}
+    else if(S.grid[i]!==null){S.sel={k:"p",i};}
+  }
+  else if(a==="takeback"){if(S.sel&&S.sel.k==="p")S.grid[S.sel.i]=null;S.sel=null;}
+  else if(a==="clear"){S.grid=Array(16).fill(null);S.sel=null;}
+  else if(a==="shuffle"){const p=[...Array(16).keys()].sort(()=>Math.random()-.5);S.grid=Array(16).fill(null);for(let b=0;b<n();b++)S.grid[p[b]]=b;S.sel=null;}
+  else if(a==="lock"){if(!tray().length){S.screen="alocked";S.sel=null;S.showCode=false;S.hidden=false;}}
+  else if(a==="edit"){S.screen="abuild";S.showCode=false;}
+  else if(a==="hide"){S.hidden=true;}
+  else if(a==="unhide"){S.hidden=false;}
+  else if(a==="showcode"){S.showCode=true;}
+  else if(a==="phr"){S.phr=!S.phr;}
+  else if(a==="qplus"){S.q++;}
+  else if(a==="qminus"){S.q=Math.max(0,S.q-1);}
+  else if(a==="check"){S.checking=true;S.err="";S.sel=null;}
+  else if(a==="cancelcheck"){S.checking=false;S.err="";}
+  else if(a==="docheck"){
+    const r=decode(S.code);
+    if(r.err){S.err=r.err;}
+    else{S.err="";S.result={a:r.grid,marks:BUILD.slice(0,n()).map((_,b)=>r.grid.indexOf(b)===S.grid.indexOf(b))};S.screen="result";S.checking=false;}
+  }
+  render();
+  if(S.checking&&a==="check"){const el=document.getElementById("code");if(el)el.focus();}
+}
+app.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b)act(b.dataset.act,b.dataset);});
+app.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.sel;if(k){MSET[k]=k==="scene"?e.target.value:+e.target.value;render();}});
+app.addEventListener("input",e=>{const tk=e.target.dataset&&e.target.dataset.tn;if(tk)S.tn[tk]=e.target.value;if(e.target.id==="code")S.code=e.target.value;});
+app.addEventListener("keydown",e=>{if(e.target.id==="code"&&e.key==="Enter")act("docheck",{});});
+render();
+</script>
+
+</body></html>
